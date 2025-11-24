@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Monthly Staff — Full System (All Features)</title>
+
+  <!-- Libraries -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#f6f8fb; --card:#ffffff; --muted:#6b7280; --accent:#2563eb;
+      --ok:#10b981; --danger:#ef4444; --table-border:#e6e9ef; --check:#0ea5a4;
+    }
+    *{box-sizing:border-box}
+    body{font-family:Inter,Arial,sans-serif;background:var(--bg);margin:0;color:#111;padding:18px}
+    .wrap{max-width:1200px;margin:0 auto}
+    .header{display:flex;gap:12px;align-items:center;background:#fff;border-radius:8px;padding:14px;border:1px solid #eee}
+    .header img{height:64px;border-radius:6px;object-fit:contain}
+    .header h1{margin:0;font-size:18px}
+    .controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+    button{background:var(--accent);color:#fff;border:0;padding:8px 12px;border-radius:6px;cursor:pointer}
+    .btn-ghost{background:transparent;border:1px solid var(--table-border);color:var(--muted);padding:8px 10px}
+    .small{font-size:13px;color:var(--muted)}
+    .card{background:var(--card);padding:14px;border-radius:8px;margin-top:14px;box-shadow:0 6px 20px rgba(16,24,40,0.06)}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:8px 10px;border:1px solid var(--table-border);vertical-align:middle}
+    th{background:#fafafa;text-align:left;font-weight:700}
+    .name-col{width:220px}
+    .checkbox-custom{width:20px;height:20px;border-radius:4px;border:1px solid #cbd5e1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;background:white}
+    .checkbox-custom.checked{background:var(--check);border-color:rgba(14,165,164,0.9);color:#fff}
+    .progress-wrap{height:12px;background:#f1f5f9;border-radius:8px;overflow:hidden;width:120px;border:1px solid rgba(0,0,0,0.04)}
+    .progress-bar{height:100%;background:linear-gradient(90deg,var(--ok),#34d399);width:0%}
+    .row-actions{display:flex;gap:8px;align-items:center}
+    .muted{color:var(--muted);font-size:13px}
+    .status{font-size:13px;padding:6px 10px;border-radius:6px;display:inline-block}
+    .status.ok{background:#ecfdf5;color:var(--ok);border:1px solid rgba(16,185,129,0.12)}
+    .status.partial{background:#fff7ed;color:#f59e0b;border:1px solid rgba(245,158,11,0.08);color:#92400e}
+    .status.incomplete{background:#fff3f2;color:var(--danger);border:1px solid rgba(239,68,68,0.08)}
+    .file-label{background:#f8fafc;border:1px dashed #e2e8f0;padding:6px 8px;border-radius:6px;cursor:pointer;font-size:12px;display:inline-block;margin-top:6px}
+    .modal-backdrop{position:fixed;top:0;left:0;width:100%;height:100%;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.45);z-index:9999}
+    .modal{background:white;padding:18px;border-radius:8px;width:360px;max-width:92%}
+    .form-row{margin-top:8px;display:flex;gap:8px;align-items:center}
+    input[type="text"], input[type="month"], input[type="number"]{padding:8px;border:1px solid #e6eef5;border-radius:6px;width:100%}
+    @media (max-width:980px){ .name-col{width:140px} .progress-wrap{width:90px} }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <!-- local image path provided earlier (used here) -->
+      <img src="./logo.png" alt="header image">
+      <div>
+        <h1>ហាងម៉ូតូ ដានចំណាប់ រំលស់ម៉ូតូសុទ្ធ 100%</h1>
+        <div class="small">តារាងតាមដាន សម្រាប់វីដេអូប្រចាំខែរបស់បុគ្គលិកក្នុងហាង.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div class="controls">
+          <label class="small" for="monthSelect">Month:</label>
+          <input id="monthSelect" type="month" />
+          <button id="loadBtn" class="btn-ghost">Load</button>
+          <button id="clearBtn" class="btn-ghost">Clear Local</button>
+          <button id="addStaffBtn" class="btn-ghost">Add Staff</button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <div class="small muted">Export:</div>
+          <button id="exportCsv">CSV</button>
+          <button id="exportPdf">PDF</button>
+          <button id="saveAll" class="btn-ghost">Save (local + server)</button>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;overflow:auto">
+        <table id="staffTable" aria-live="polite">
+          <thead>
+            <tr>
+              <th class="name-col">Staff Name</th>
+              <th style="width:110px;text-align:center">Video 1</th>
+              <th style="width:110px;text-align:center">Video 2</th>
+              <th style="width:110px;text-align:center">Video 3</th>
+              <th style="width:110px;text-align:center">Video 4</th>
+              <th style="width:260px">Status / Actions</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div id="message" style="margin-top:12px" class="muted"></div>
+    </div>
+  </div>
+
+  <!-- Add/Edit staff modal -->
+  <div id="staffModalBackdrop" class="modal-backdrop">
+    <div class="modal" role="dialog" aria-modal="true">
+      <h3 id="staffModalTitle">Add Staff</h3>
+      <div class="form-row" style="flex-direction:column">
+        <label>Staff name</label>
+        <input id="staffNameInput" type="text" />
+      </div>
+      <div class="form-row" style="justify-content:flex-end;margin-top:12px">
+        <button id="staffCancelBtn" class="btn-ghost">Cancel</button>
+        <button id="staffSaveBtn">Save</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ========================
+   Configuration + storage
+   ======================== */
+const API_ROOT = 'http://localhost:3000'; // change if server uses different host/port
+const KEY_PREFIX = 'monthly_staff_videos_';
+const STAFF_LIST_KEY = 'staff_list_v1';
+
+// default staff list
+function defaultStaffs(){
+  return [
+    { id: 's001', name: 'Sophal' },
+    { id: 's002', name: 'Srey' },
+    { id: 's003', name: 'Vichea' },
+    { id: 's004', name: 'Meng' },
+    { id: 's005', name: 'Sokha' }
+  ];
+}
+
+// load & save staff list (persisted separately from month entries)
+function loadStaffList(){
+  try{
+    const raw = localStorage.getItem(STAFF_LIST_KEY);
+    return raw ? JSON.parse(raw) : defaultStaffs();
+  }catch(e){
+    return defaultStaffs();
+  }
+}
+function saveStaffList(list){
+  STAFFS = list.slice();
+  localStorage.setItem(STAFF_LIST_KEY, JSON.stringify(STAFFS));
+}
+
+// initial STAFFS loaded from storage (editable)
+let STAFFS = loadStaffList();
+
+/* DOM references */
+const tbody = document.querySelector('#staffTable tbody');
+const monthInput = document.getElementById('monthSelect');
+const messageEl = document.getElementById('message');
+
+/* init month */
+(function initMonth(){
+  const now = new Date();
+  monthInput.value = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+})();
+
+/* storage helpers for month data */
+function storageKeyForMonth(m){ return KEY_PREFIX + m; }
+function loadLocalData(m){
+  const raw = localStorage.getItem(storageKeyForMonth(m));
+  return raw ? JSON.parse(raw) : {};
+}
+function saveLocalData(m, data){ localStorage.setItem(storageKeyForMonth(m), JSON.stringify(data)); }
+
+/* Server API wrappers (optional; fails are non-blocking) */
+async function saveToServer(monthValue, data){
+  try{
+    const res = await fetch(API_ROOT + '/api/save', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ month: monthValue, staffs: data })
+    });
+    if(!res.ok) throw new Error('save failed: ' + res.status);
+    return await res.json();
+  }catch(err){
+    console.warn('saveToServer', err);
+    throw err;
+  }
+}
+async function loadFromServer(monthValue){
+  try{
+    const res = await fetch(API_ROOT + '/api/load?month=' + encodeURIComponent(monthValue));
+    if(res.status === 404) return null;
+    if(!res.ok) throw new Error('load failed: ' + res.status);
+    return await res.json();
+  }catch(err){
+    console.warn('loadFromServer', err);
+    throw err;
+  }
+}
+async function deleteStaffOnServer(monthValue, staffId){
+  try{
+    const res = await fetch(API_ROOT + '/api/delete-staff', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ month: monthValue, staffId })
+    });
+    if(!res.ok) throw new Error('delete failed: ' + res.status);
+    return await res.json();
+  }catch(err){
+    console.warn('deleteStaffOnServer', err);
+    throw err;
+  }
+}
+
+/* ========================
+   Render / UI functions
+   ======================== */
+
+function checkedSvg(){ return `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20 6L9 17L4 12" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`; }
+function truncateName(name, max=14){ if(!name) return ''; return name.length>max? name.slice(0,max-2)+'…': name; }
+
+async function renderTable(){
+  const month = monthInput.value;
+  // load month data (local first; if empty try server)
+  let saved = loadLocalData(month);
+  if(Object.keys(saved).length === 0){
+    try{
+      const serverPayload = await loadFromServer(month);
+      if(serverPayload && serverPayload.staffs){
+        saved = serverPayload.staffs;
+        saveLocalData(month, saved);
+      }
+    }catch(e){
+      // ignore
+    }
+  }
+
+  tbody.innerHTML = '';
+  for(const s of STAFFS){
+    const row = document.createElement('tr');
+    row.dataset.staffId = s.id;
+
+    // Name
+    const tdName = document.createElement('td'); tdName.textContent = s.name; row.appendChild(tdName);
+
+    // values (booleans + files metadata)
+    const values = saved[s.id] || { v1:false, v2:false, v3:false, v4:false, files:{} };
+
+    // 4 checkbox columns with file upload labels
+    for(let i=1;i<=4;i++){
+      const td = document.createElement('td'); td.style.textAlign='center';
+
+      const box = document.createElement('div');
+      box.className = 'checkbox-custom' + (values['v'+i] ? ' checked' : '');
+      box.dataset.index = i;
+      box.dataset.staffId = s.id;
+      box.innerHTML = values['v'+i] ? checkedSvg() : '';
+      box.addEventListener('click',(ev)=> {
+        const newState = !box.classList.contains('checked');
+        toggleCheckbox(s.id, i, newState, row);
+      });
+
+      td.appendChild(box);
+
+      // file input + label
+      const fileInput = document.createElement('input');
+      fileInput.type = 'file'; fileInput.accept = 'video/*'; fileInput.style.display='none'; fileInput.dataset.index = i; fileInput.dataset.staffId = s.id;
+      fileInput.addEventListener('change', function(e){
+        const f = e.target.files[0];
+        if(!f) return;
+        const data = loadLocalData(month) || {};
+        if(!data[s.id]) data[s.id] = { v1:false,v2:false,v3:false,v4:false, files:{} };
+        data[s.id].files = data[s.id].files || {};
+        data[s.id].files['f'+i] = { name: f.name, size: f.size, type: f.type, lastModified: f.lastModified };
+        saveLocalData(month, data);
+
+        // if all four files present -> auto-check all boxes
+        const allFiles = [1,2,3,4].every(k => data[s.id].files && data[s.id].files['f'+k]);
+        if(allFiles){
+          for(let k=1;k<=4;k++) data[s.id]['v'+k] = true;
+          saveLocalData(month, data);
+          saveToServer(month, data).catch(()=>{});
+          renderTable();
+        } else {
+          renderTable();
+        }
+      });
+
+      const fileLabel = document.createElement('label');
+      fileLabel.className = 'file-label';
+      const meta = values.files && values.files['f'+i] ? values.files['f'+i] : null;
+      fileLabel.textContent = meta ? truncateName(meta.name) : 'Upload';
+      fileLabel.addEventListener('click', ()=>fileInput.click());
+
+      td.appendChild(fileInput);
+      td.appendChild(fileLabel);
+
+      row.appendChild(td);
+    }
+
+    // status/progress + actions
+    const tdActions = document.createElement('td');
+
+    const progressWrap = document.createElement('div'); progressWrap.style.display='flex'; progressWrap.style.alignItems='center'; progressWrap.style.justifyContent='space-between'; progressWrap.style.gap='8px';
+
+    const left = document.createElement('div'); left.style.display='flex'; left.style.alignItems='center'; left.style.gap='8px';
+    const pWrap = document.createElement('div'); pWrap.className = 'progress-wrap'; const pBar = document.createElement('div'); pBar.className = 'progress-bar'; pWrap.appendChild(pBar);
+    left.appendChild(pWrap);
+    const statusSpan = document.createElement('div'); statusSpan.className = 'status-cell';
+    left.appendChild(statusSpan);
+
+    progressWrap.appendChild(left);
+
+    const actions = document.createElement('div'); actions.className = 'row-actions';
+
+    // Toggle all
+    const btnToggleAll = document.createElement('button'); btnToggleAll.className='btn-ghost'; btnToggleAll.textContent='Toggle All';
+    btnToggleAll.addEventListener('click', ()=> toggleAllForRow(s.id, row));
+    actions.appendChild(btnToggleAll);
+
+    // Edit staff (rename)
+    const btnEditStaff = document.createElement('button'); btnEditStaff.className='btn-ghost'; btnEditStaff.textContent='Edit Staff';
+    btnEditStaff.addEventListener('click', ()=> openStaffModal('Edit Staff', s.name, s.id));
+    actions.appendChild(btnEditStaff);
+
+    // Edit files (open first file input)
+    const btnEditFiles = document.createElement('button'); btnEditFiles.className='btn-ghost'; btnEditFiles.textContent='Edit Files';
+    btnEditFiles.addEventListener('click', ()=> {
+      const fileInputs = row.querySelectorAll('input[type="file"]');
+      if(fileInputs.length) fileInputs[0].click();
+    });
+    actions.appendChild(btnEditFiles);
+
+    // Delete staff row (removes month data for staff and removes staff from list)
+    const btnDelete = document.createElement('button'); btnDelete.className='btn-ghost'; btnDelete.textContent='Delete';
+    btnDelete.addEventListener('click', ()=> {
+      if(!confirm('Delete staff "' + s.name + '" and remove entries?')) return;
+      deleteStaffFully(s.id);
+    });
+    actions.appendChild(btnDelete);
+
+    tdActions.appendChild(progressWrap);
+    tdActions.appendChild(actions);
+    row.appendChild(tdActions);
+
+    tbody.appendChild(row);
+    updateRowVisuals(row, values);
+  }
+
+  updateHeaderMessage();
+}
+
+/* update row (visuals only) */
+function updateRowVisuals(row, values){
+  const boxes = row.querySelectorAll('.checkbox-custom');
+  let checked = 0;
+  boxes.forEach(b=>{
+    const idx = b.dataset.index;
+    const val = !!(values['v'+idx]);
+    b.classList.toggle('checked', val);
+    b.innerHTML = val ? checkedSvg() : '';
+    if(val) checked++;
+  });
+  const pBar = row.querySelector('.progress-bar');
+  if(pBar) pBar.style.width = Math.round((checked/4)*100) + '%';
+  const statusCell = row.querySelector('.status-cell');
+  if(statusCell){
+    if(checked === 4) statusCell.innerHTML = '<span class="status ok">Completed</span>';
+    else if(checked>0) statusCell.innerHTML = `<span class="status partial">${checked}/4</span>`;
+    else statusCell.innerHTML = `<span class="status incomplete">0/4</span>`;
+  }
+  // update file labels
+  const month = monthInput.value;
+  const stored = loadLocalData(month);
+  const fileMeta = stored[row.dataset.staffId] && stored[row.dataset.staffId].files ? stored[row.dataset.staffId].files : {};
+  const fileLabels = row.querySelectorAll('.file-label');
+  fileLabels.forEach((lab, idx)=> {
+    const meta = fileMeta['f'+(idx+1)];
+    lab.textContent = meta ? truncateName(meta.name) : 'Upload';
+  });
+}
+
+/* ========================
+   Toggle + persistence
+   ======================== */
+
+function toggleCheckbox(staffId, idx, newState, row){
+  const month = monthInput.value;
+  const data = loadLocalData(month) || {};
+  if(!data[staffId]) data[staffId] = { v1:false,v2:false,v3:false,v4:false, files:{} };
+  data[staffId]['v'+idx] = !!newState;
+  saveLocalData(month, data);
+  saveToServer(month, data).catch(()=>{ messageEl.textContent='Server save failed (local OK)'; setTimeout(()=>messageEl.textContent='',1400); });
+  updateRowVisuals(row, data[staffId]);
+  updateHeaderMessage();
+}
+
+function toggleAllForRow(staffId, row){
+  const month = monthInput.value;
+  const data = loadLocalData(month) || {};
+  if(!data[staffId]) data[staffId] = { v1:false,v2:false,v3:false,v4:false, files:{} };
+  const allChecked = data[staffId].v1 && data[staffId].v2 && data[staffId].v3 && data[staffId].v4;
+  for(let i=1;i<=4;i++) data[staffId]['v'+i] = !allChecked;
+  saveLocalData(month, data);
+  saveToServer(month, data).catch(()=>{ messageEl.textContent='Server save failed (local OK)'; setTimeout(()=>messageEl.textContent='',1400); });
+  updateRowVisuals(row, data[staffId]);
+  updateHeaderMessage();
+}
+
+/* delete single staff month entries + remove staff from list */
+function deleteStaffFully(staffId){
+  const month = monthInput.value;
+  const data = loadLocalData(month) || {};
+  if(data[staffId]) delete data[staffId];
+  saveLocalData(month, data);
+  // remove staff from STAFFS
+  STAFFS = STAFFS.filter(s=> s.id !== staffId);
+  saveStaffList(STAFFS);
+  // attempt server-side delete
+  deleteStaffOnServer(month, staffId).catch(()=>{ /* ignore */ });
+  renderTable();
+}
+
+/* ========================
+   Add / Edit Staff modal
+   ======================== */
+const staffModal = document.getElementById('staffModalBackdrop');
+const staffNameInput = document.getElementById('staffNameInput');
+let editingStaffId = null;
+
+function openStaffModal(title, name='', id=null){
+  document.getElementById('staffModalTitle').textContent = title;
+  staffNameInput.value = name;
+  editingStaffId = id;
+  staffModal.style.display = 'flex';
+  staffNameInput.focus();
+}
+function closeStaffModal(){ staffModal.style.display = 'none'; editingStaffId = null; staffNameInput.value=''; }
+
+document.getElementById('addStaffBtn').addEventListener('click', ()=> openStaffModal('Add Staff'));
+document.getElementById('staffCancelBtn').addEventListener('click', closeStaffModal);
+document.getElementById('staffSaveBtn').addEventListener('click', ()=>{
+  const name = staffNameInput.value.trim();
+  if(!name){ alert('Please enter a staff name'); return; }
+  if(editingStaffId){
+    // edit
+    const s = STAFFS.find(x=> x.id === editingStaffId);
+    if(s) { s.name = name; saveStaffList(STAFFS); renderTable(); }
+  } else {
+    // add
+    const newId = generateStaffId();
+    STAFFS.push({ id: newId, name });
+    saveStaffList(STAFFS);
+    renderTable();
+  }
+  closeStaffModal();
+});
+
+function generateStaffId(){
+  let max = 0;
+  for(const s of STAFFS){
+    const n = parseInt(String(s.id).replace(/\D/g,'')) || 0;
+    if(n > max) max = n;
+  }
+  return 's' + String(max + 1).padStart(3,'0');
+}
+
+/* ========================
+   Save All / Load / Clear
+   ======================== */
+document.getElementById('saveAll').addEventListener('click', async ()=>{
+  const month = monthInput.value;
+  // gather state
+  const data = {};
+  for(const s of STAFFS){
+    const row = document.querySelector(`tr[data-staff-id="${s.id}"]`);
+    data[s.id] = { v1:false,v2:false,v3:false,v4:false, files:{} };
+    if(row){
+      const boxes = row.querySelectorAll('.checkbox-custom');
+      boxes.forEach(b => { const idx = b.dataset.index; data[s.id]['v'+idx] = b.classList.contains('checked'); });
+      const fileInputs = row.querySelectorAll('input[type="file"]');
+      fileInputs.forEach((fi,i)=> {
+        const mf = fi.files[0];
+        if(mf) data[s.id].files['f'+(i+1)] = { name: mf.name, type: mf.type, size: mf.size, lastModified: mf.lastModified };
+        else {
+          const stored = loadLocalData(month);
+          if(stored && stored[s.id] && stored[s.id].files && stored[s.id].files['f'+(i+1)]) data[s.id].files['f'+(i+1)] = stored[s.id].files['f'+(i+1)];
+        }
+      });
+    }
+  }
+  saveLocalData(month, data);
+  try{
+    await saveToServer(month, data);
+    messageEl.textContent = 'Saved to server.';
+  }catch(e){
+    messageEl.textContent = 'Server save failed; saved locally.';
+  }
+  setTimeout(()=>messageEl.textContent='',1400);
+});
+
+document.getElementById('loadBtn').addEventListener('click', ()=> renderTable());
+document.getElementById('clearBtn').addEventListener('click', ()=>{
+  if(!confirm('Clear local entries for this month? Server copy will remain. Continue?')) return;
+  localStorage.removeItem(storageKeyForMonth(monthInput.value));
+  renderTable();
+  messageEl.textContent = 'Local data cleared (server copy intact).';
+  setTimeout(()=>messageEl.textContent='',1400);
+});
+
+/* ========================
+   CSV Export
+   ======================== */
+document.getElementById('exportCsv').addEventListener('click', ()=>{
+  const month = monthInput.value;
+  const data = loadLocalData(month);
+  const header = ['Staff ID','Staff Name','Video 1','Video 2','Video 3','Video 4'];
+  const rows = [header];
+  for(const s of STAFFS){
+    const v = data[s.id] || { v1:false,v2:false,v3:false,v4:false };
+    rows.push([s.id, s.name, v.v1? 'TRUE':'FALSE', v.v2? 'TRUE':'FALSE', v.v3? 'TRUE':'FALSE', v.v4? 'TRUE':'FALSE']);
+  }
+  const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = `staff_videos_${month}.csv`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+});
+
+/* ========================
+   PDF Export — Single high-quality A4 page
+   (Summary + full table on one page, scaled to fit)
+   ======================== */
+   document.getElementById('exportPdf').addEventListener('click', async () => {
+  const month = monthInput.value;
+  const local = loadLocalData(month);
+
+  // compute summary stats
+  let fullyCompleted = 0;
+  let totalChecks = 0;
+  for (const s of STAFFS) {
+    const v = local[s.id] || { v1: false, v2: false, v3: false, v4: false };
+    const count = (v.v1 ? 1 : 0) + (v.v2 ? 1 : 0) + (v.v3 ? 1 : 0) + (v.v4 ? 1 : 0);
+    if (count === 4) fullyCompleted++;
+    totalChecks += count;
+  }
+
+  // use local file path you uploaded as the logo
+  const LOGO_URL = '/mnt/data/9f3776dc-d2c1-481c-8b9a-43dded9bd621.png';
+
+  // build a compact summary HTML (will be placed above the table)
+  const summaryHtml = `
+    <div style="font-family:Inter, Arial, Helvetica, sans-serif; padding:16px; background:#ffffff; color:#0b2545;">
+      <div style="display:flex;gap:12px;align-items:center;">
+        <img src="${LOGO_URL}" style="height:56px;border-radius:6px;object-fit:contain"/>
+        <div>
+          <div style="font-size:18px;font-weight:700;margin-bottom:6px">Monthly Checklist Report — ${month}</div>
+          <div style="color:#516079;font-size:13px">Generated: ${new Date().toLocaleString()}</div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:24px;margin-top:12px;">
+        <div style="min-width:140px">
+          <div style="font-size:13px;color:#6b7280">Total staff</div>
+          <div style="font-weight:700;font-size:16px;margin-top:6px">${STAFFS.length}</div>
+        </div>
+        <div style="min-width:140px">
+          <div style="font-size:13px;color:#6b7280">Fully completed</div>
+          <div style="font-weight:700;font-size:16px;margin-top:6px">${fullyCompleted}</div>
+        </div>
+        <div style="min-width:160px">
+          <div style="font-size:13px;color:#6b7280">Total checked boxes</div>
+          <div style="font-weight:700;font-size:16px;margin-top:6px">${totalChecks}</div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  try {
+    messageEl.textContent = 'Preparing single-page PDF — please wait...';
+
+    // Create a temporary wrapper containing the summary and a cloned table
+    const wrapper = document.createElement('div');
+    wrapper.style.background = '#ffffff';
+    wrapper.style.padding = '12px';
+    wrapper.style.width = '1100px'; // wide virtual canvas for high quality capture
+    wrapper.style.boxSizing = 'border-box';
+    wrapper.style.fontFamily = 'Inter, Arial, Helvetica, sans-serif';
+
+    // Insert summary
+    const sdiv = document.createElement('div');
+    sdiv.innerHTML = summaryHtml;
+    wrapper.appendChild(sdiv);
+
+    // Clone the visible table into the wrapper (so we capture current table state)
+    const tableEl = document.getElementById('staffTable');
+    const tableClone = tableEl.cloneNode(true);
+
+    // Optional: adjust clone styles to be cleaner for print
+    tableClone.style.borderCollapse = 'collapse';
+    tableClone.style.width = '100%';
+    tableClone.querySelectorAll('th, td').forEach(cell => {
+      cell.style.padding = '8px 10px';
+      cell.style.fontSize = '12px';
+      cell.style.border = '1px solid #e9eef7';
+      cell.style.verticalAlign = 'middle';
+    });
+
+    wrapper.appendChild(tableClone);
+
+    // Append wrapper to body (off-screen)
+    wrapper.style.position = 'fixed';
+    wrapper.style.left = '-9999px';
+    document.body.appendChild(wrapper);
+
+    // Render wrapper to canvas at a high scale (higher scale => sharper image)
+    // NOTE: scale 3 or 4 increases sharpness but increases memory & file size.
+    const SCALE = 3; // adjust to 4 if you want even crisper result (file size will grow)
+    const canvas = await html2canvas(wrapper, {
+      scale: SCALE,
+      useCORS: true,
+      allowTaint: true,
+      backgroundColor: '#ffffff'
+    });
+
+    // Remove the temporary wrapper
+    document.body.removeChild(wrapper);
+
+    // Create PDF with jsPDF and fit the single big canvas onto one A4 page
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF('p', 'pt', 'a4'); // portrait
+    const pageW = pdf.internal.pageSize.getWidth();
+    const pageH = pdf.internal.pageSize.getHeight();
+    const margin = 28; // small margin (points)
+
+    // Compute scale to fit entire canvas into the printable area (single page)
+    const printableW = pageW - margin * 2;
+    const printableH = pageH - margin * 2;
+
+    const imgW = canvas.width;
+    const imgH = canvas.height;
+
+    // Determine scale factor (fit both width and height)
+    const scaleFactor = Math.min(printableW / imgW, printableH / imgH);
+
+    const drawW = imgW * scaleFactor;
+    const drawH = imgH * scaleFactor;
+
+    // Convert canvas to data URL and add to PDF
+    const imgData = canvas.toDataURL('image/png');
+    pdf.addImage(imgData, 'PNG', (pageW - drawW) / 2, (pageH - drawH) / 2, drawW, drawH, undefined, 'FAST');
+
+    // Save the PDF
+    pdf.save(`staff_videos_report_${month}_onepage.pdf`);
+    messageEl.textContent = 'Single-page PDF downloaded.';
+  } catch (err) {
+    console.error('Single-page PDF export failed', err);
+    messageEl.textContent = 'PDF export failed: ' + (err.message || err);
+  } finally {
+    setTimeout(() => (messageEl.textContent = ''), 2000);
+  }
+});
+
+/* ========================
+   Staff-list persistence
+   ======================== */
+function saveStaffList(list){ STAFFS = list.slice(); localStorage.setItem(STAFF_LIST_KEY, JSON.stringify(STAFFS)); }
+function loadStaffListLocal(){ try{ const r = localStorage.getItem(STAFF_LIST_KEY); return r? JSON.parse(r): defaultStaffs(); }catch(e){ return defaultStaffs(); } }
+
+/* ========================
+   Start
+   ======================== */
+renderTable();
+
+/* Expose helpers for debugging */
+window._app = { renderTable, loadLocalData, saveLocalData, loadStaffListLocal, saveStaffList };
+
+</script>
+</body>
+</html>
